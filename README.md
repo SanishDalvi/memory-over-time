@@ -130,3 +130,7 @@ judge `grok-4.20-0309-non-reasoning`; override with `EXTRACT_MODEL`, `READER_MOD
 
 Code: MIT. Data in `data/`: CC BY 4.0, except LoCoMo-derived contexts in `data/locomo-results/`,
 which inherit LoCoMo's CC BY-NC 4.0.
+
+## AI contributors
+
+This project is built by a human + AI team. Credit for AI tools on commits follows one policy, one source for every repo: [AI-CONTRIBUTORS.md](https://github.com/tonydzi/.github/blob/main/AI-CONTRIBUTORS.md).
