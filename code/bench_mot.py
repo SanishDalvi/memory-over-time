@@ -428,6 +428,60 @@ def judge(system: str, run: str):
             f.result()
     print("judge", system, run, len(todo), flush=True)
 
+def probe_sqlite_graph_memory(db_path: str = ":memory:") -> dict:
+    """Offline room-402 bitemporal & retraction probe set on sqlite-graph-memory (0 API keys)."""
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import fact_history as fh
+    try:
+        import sqlite_graph_memory as sgm
+        sgm_version = getattr(sgm, "__version__", "installed")
+    except ModuleNotFoundError:
+        sgm_version = "stdlib-sqlite3"
+
+    def at(d: str) -> datetime:
+        return datetime.fromisoformat(d).replace(tzinfo=timezone.utc)
+
+    st = fh.SQLiteGraphMemoryAdapter(db_path)
+    S, A = "room-402", "guest"
+    ids: dict[str, str] = {}
+
+    def add(who: str, d: str) -> None:
+        f, _ = st.assert_fact(S, A, who, d, reason="pms event")
+        ids[who + d] = f["id"]
+
+    t0 = time.perf_counter()
+    try:
+        for who, d in (("vacant", "2026-10-01"), ("Ivanov", "2026-10-05"),
+                       ("vacant", "2026-10-09"), ("Petrova", "2026-10-20")):
+            add(who, d)
+        w1 = {"2026-10-03": ["vacant"], "2026-10-07": ["Ivanov"],
+              "2026-10-15": ["vacant"], "2026-10-25": ["Petrova"]}
+        s1 = {d: st.live_values(S, A, at(d)) for d in w1}
+        as_of_acc = sum(s1[d] == w1[d] for d in w1) / len(w1)
+
+        add("Sidorov", "2026-10-12")
+        w2 = {"2026-10-10": ["vacant"], "2026-10-13": ["Sidorov"], "2026-10-25": ["Petrova"]}
+        s2 = {d: st.live_values(S, A, at(d)) for d in w2}
+        late_fact_acc = sum(s2[d] == w2[d] for d in w2) / len(w2)
+
+        st.retract(ids["Petrova2026-10-20"], reason="operator error")
+        s3 = st.live_values(S, A, at("2026-10-25"))
+        retraction_acc = 1.0 if s3 == ["Sidorov"] else 0.0
+    finally:
+        st.close()
+
+    res = {
+        "system": "sqlite-graph-memory",
+        "sqlite_graph_memory_version": sgm_version,
+        "as_of_accuracy": round(as_of_acc, 4),
+        "late_fact_accuracy": round(late_fact_acc, 4),
+        "retraction_accuracy": round(retraction_acc, 4),
+        "wall_ms": round((time.perf_counter() - t0) * 1000, 2),
+        "status": "PASS" if (as_of_acc == 1.0 and late_fact_acc == 1.0 and retraction_acc == 1.0) else "FAIL",
+    }
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return res
 
 def main():
     ap = argparse.ArgumentParser()
@@ -437,7 +491,8 @@ def main():
     a = ap.parse_args()
     {"embed-server": embed_server, "ctx-ours": ctx_ours, "ctx-full": ctx_full,
      "ingest-mem0": lambda: ingest_mem0(a.run), "ingest-graphiti": lambda: ingest_graphiti(a.run),
-     "answer": lambda: answer(a.system, a.run), "judge": lambda: judge(a.system, a.run)}[a.stage]()
+     "answer": lambda: answer(a.system, a.run), "judge": lambda: judge(a.system, a.run),
+     "probe-sqlite-graph-memory": probe_sqlite_graph_memory}[a.stage]()
 
 
 if __name__ == "__main__":
