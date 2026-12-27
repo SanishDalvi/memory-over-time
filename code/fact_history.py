@@ -206,7 +206,7 @@ def _count(event: str, outcome: str, actor: str) -> None:
     except OSError:
         pass
 
-class SQLiteGraphMemoryAdapter(Store):
+class FactHistorySQLiteAdapter(Store):
     """Offline SQLite-backed bitemporal adapter compatible with sqlite-graph-memory."""
 
     def __init__(self, db_path: Path | str = ":memory:"):

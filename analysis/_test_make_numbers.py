@@ -28,15 +28,16 @@ class TestMakeNumbersAndProbes(unittest.TestCase):
             self.assertLess(abs(a - lo), 5e-4, f"lo mismatch for ({k}, {n}): {a} vs {lo}")
             self.assertLess(abs(b - hi), 5e-4, f"hi mismatch for ({k}, {n}): {b} vs {hi}")
 
-    def test_sqlite_graph_memory_probes_offline(self):
+    def test_fact_history_sqlite_probes_offline(self):
         proc = subprocess.run(
-            [sys.executable, str(REPO / "code" / "bench_mot.py"), "probe-sqlite-graph-memory"],
+            [sys.executable, str(REPO / "code" / "bench_mot.py"), "fact-history-sqlite"],
             capture_output=True,
             text=True,
             timeout=30,
             check=True,
         )
         metrics = json.loads(proc.stdout)
+        self.assertEqual(metrics["system"], "fact-history-sqlite")
         for key in ("as_of_accuracy", "late_fact_accuracy", "retraction_accuracy"):
             self.assertIn(key, metrics)
             self.assertEqual(metrics[key], 1.0)

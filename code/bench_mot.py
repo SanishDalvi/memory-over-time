@@ -428,21 +428,16 @@ def judge(system: str, run: str):
             f.result()
     print("judge", system, run, len(todo), flush=True)
 
-def probe_sqlite_graph_memory(db_path: str = ":memory:") -> dict:
-    """Offline room-402 bitemporal & retraction probe set on sqlite-graph-memory (0 API keys)."""
+def probe_fact_history_sqlite(db_path: str = ":memory:") -> dict:
+    """Offline room-402 bitemporal & retraction probe set on SQLite-backed fact_history (0 API keys)."""
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
     import fact_history as fh
-    try:
-        import sqlite_graph_memory as sgm
-        sgm_version = getattr(sgm, "__version__", "installed")
-    except ModuleNotFoundError:
-        sgm_version = "stdlib-sqlite3"
 
     def at(d: str) -> datetime:
         return datetime.fromisoformat(d).replace(tzinfo=timezone.utc)
 
-    st = fh.SQLiteGraphMemoryAdapter(db_path)
+    st = fh.FactHistorySQLiteAdapter(db_path)
     S, A = "room-402", "guest"
     ids: dict[str, str] = {}
 
@@ -472,8 +467,7 @@ def probe_sqlite_graph_memory(db_path: str = ":memory:") -> dict:
         st.close()
 
     res = {
-        "system": "sqlite-graph-memory",
-        "sqlite_graph_memory_version": sgm_version,
+        "system": "fact-history-sqlite",
         "as_of_accuracy": round(as_of_acc, 4),
         "late_fact_accuracy": round(late_fact_acc, 4),
         "retraction_accuracy": round(retraction_acc, 4),
@@ -492,7 +486,7 @@ def main():
     {"embed-server": embed_server, "ctx-ours": ctx_ours, "ctx-full": ctx_full,
      "ingest-mem0": lambda: ingest_mem0(a.run), "ingest-graphiti": lambda: ingest_graphiti(a.run),
      "answer": lambda: answer(a.system, a.run), "judge": lambda: judge(a.system, a.run),
-     "probe-sqlite-graph-memory": probe_sqlite_graph_memory}[a.stage]()
+     "fact-history-sqlite": probe_fact_history_sqlite}[a.stage]()
 
 
 if __name__ == "__main__":
