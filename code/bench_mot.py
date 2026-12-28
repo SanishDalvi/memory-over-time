@@ -463,6 +463,8 @@ def probe_fact_history_sqlite(db_path: str = ":memory:") -> dict:
         st.retract(ids["Petrova2026-10-20"], reason="operator error")
         s3 = st.live_values(S, A, at("2026-10-25"))
         retraction_acc = 1.0 if s3 == ["Sidorov"] else 0.0
+
+        invalid_retraction_rejected = not st.retract("nonexistent-fact-id", reason="invalid target")
     finally:
         st.close()
 
@@ -471,8 +473,14 @@ def probe_fact_history_sqlite(db_path: str = ":memory:") -> dict:
         "as_of_accuracy": round(as_of_acc, 4),
         "late_fact_accuracy": round(late_fact_acc, 4),
         "retraction_accuracy": round(retraction_acc, 4),
+        "invalid_retraction_rejected": invalid_retraction_rejected,
         "wall_ms": round((time.perf_counter() - t0) * 1000, 2),
-        "status": "PASS" if (as_of_acc == 1.0 and late_fact_acc == 1.0 and retraction_acc == 1.0) else "FAIL",
+        "status": "PASS" if (
+            as_of_acc == 1.0
+            and late_fact_acc == 1.0
+            and retraction_acc == 1.0
+            and invalid_retraction_rejected
+        ) else "FAIL",
     }
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return res

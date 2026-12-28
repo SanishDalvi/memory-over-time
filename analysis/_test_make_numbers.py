@@ -5,12 +5,14 @@ import os
 import subprocess
 import sys
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "code"))
+import fact_history as fh  # noqa: E402
 import make_numbers as M  # noqa: E402
 
 
@@ -41,7 +43,28 @@ class TestMakeNumbersAndProbes(unittest.TestCase):
         for key in ("as_of_accuracy", "late_fact_accuracy", "retraction_accuracy"):
             self.assertIn(key, metrics)
             self.assertEqual(metrics[key], 1.0)
+        self.assertIn("invalid_retraction_rejected", metrics)
+        self.assertIs(metrics["invalid_retraction_rejected"], True)
         self.assertEqual(metrics["status"], "PASS")
+
+    def test_retract_nonexistent_id_rejected(self):
+        st = fh.FactHistorySQLiteAdapter(":memory:")
+        try:
+            st.assert_fact("room-402", "guest", "Ivanov", "2026-10-05", reason="pms event")
+            at = datetime.fromisoformat("2026-10-10").replace(tzinfo=timezone.utc)
+            live_before = st.live_values("room-402", "guest", at)
+            facts_before = st.facts()
+            rows_before = st.rows()
+
+            ok = st.retract("nonexistent-id", reason="test")
+
+            self.assertFalse(ok)
+            self.assertEqual(st.live_values("room-402", "guest", at), live_before)
+            self.assertEqual(live_before, ["Ivanov"])
+            self.assertEqual(st.facts(), facts_before)
+            self.assertEqual(st.rows(), rows_before)
+        finally:
+            st.close()
 
 
 if __name__ == "__main__":
